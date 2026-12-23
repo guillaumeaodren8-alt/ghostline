@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>GHOSTLINE — FPS tactique 3D</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="icon" type="image/svg+xml" href="icon.svg"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="GHOSTLINE"><meta name="application-name" content="GHOSTLINE"><meta name="theme-color" content="#07090d"><meta name="description" content="GHOSTLINE — FPS tactique 3D, Battle Royale jusqu'à 100 joueurs, jouable hors ligne.">
+<title>GHOSTLINE — FPS tactique 3D</title><link rel="manifest" href="manifest.json"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="icon" type="image/svg+xml" href="icon.svg"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="GHOSTLINE"><meta name="application-name" content="GHOSTLINE"><meta name="theme-color" content="#07090d"><meta name="description" content="GHOSTLINE — FPS tactique 3D, Battle Royale jusqu'à 100 joueurs, jouable hors ligne.">
 <style>
 html,body{margin:0;height:100%;background:#07080c;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;overflow:hidden;user-select:none}
 canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block;cursor:crosshair}
@@ -1063,16 +1063,19 @@ function drawHUD(v){
       ctx.moveTo(LW/2-sp-11,LH/2);ctx.lineTo(LW/2-sp,LH/2); ctx.moveTo(LW/2+sp,LH/2);ctx.lineTo(LW/2+sp+11,LH/2); ctx.moveTo(LW/2,LH/2-sp-11);ctx.lineTo(LW/2,LH/2-sp); ctx.moveTo(LW/2,LH/2+sp);ctx.lineTo(LW/2,LH/2+sp+11); ctx.stroke();
       ctx.fillStyle='#fff'; ctx.fillRect(LW/2-1.5,LH/2-1.5,3,3); }
     if(hitT>0){ ctx.strokeStyle=hitHead?'#ff3b3b':'#fff'; ctx.lineWidth=3; const q=hitT/.18, r1=10+(1-q)*6, r2=r1+10; ctx.beginPath(); [[1,1],[-1,1],[1,-1],[-1,-1]].forEach(([a,c])=>{ ctx.moveTo(LW/2+a*r1,LH/2+c*r1); ctx.lineTo(LW/2+a*r2,LH/2+c*r2); }); ctx.stroke(); }
+    const TCH=(typeof IS_TOUCH!=='undefined'&&IS_TOUCH); ctx.save(); if(TCH) ctx.translate(200,0);
     const ag=me.agent; ctx.fillStyle='rgba(8,10,16,.7)'; ctx.fillRect(24,LH-96,300,72);
     stxt(String(Math.ceil(me.hp)),40,LH-42,46,me.hp<35?'#ff6060':'#fff','left','800'); ctx.fillStyle='#2a2f40'; ctx.fillRect(130,LH-62,180,10); ctx.fillStyle=me.shieldT>0?'#ffb04a':'#58e08a'; ctx.fillRect(130,LH-62,180*me.hp/me.maxhp,10); ctx.fillStyle='#2a2f40'; ctx.fillRect(130,LH-48,180,6); ctx.fillStyle='#5ab4ff'; ctx.fillRect(130,LH-48,180*me.armor/75,6);
     txt(ag.name+(me.shieldT>0?' · BOUCLIER':'')+(me.boostT>0?' · ADRÉNALINE':'')+(me.sprint?' · COURSE':'')+(me.crouch>.5?' · ACCROUPI':''),130,LH-72,14,'rgb('+ag.color+')','left','700');
-    for(let s=0;s<2;s++){ const ww=WEAPONS[me.weapons[s]], sel=me.cur===s, y0=LH-164+s*62;
+    ctx.restore();
+    for(let s=0;s<2;s++){ const ww=WEAPONS[me.weapons[s]], sel=me.cur===s, y0=(TCH?92:LH-164)+s*62;
       ctx.fillStyle=sel?'rgba(20,26,44,.88)':'rgba(8,10,16,.55)'; ctx.fillRect(LW-344,y0,320,56); if(sel){ ctx.fillStyle='#ffd24a'; ctx.fillRect(LW-344,y0,4,56); }
       txt((s+1)+'  '+ww.name,LW-330,y0+22,14,e_rc(me,s,sel),'left','700');
       if(sel&&me.reloadT>0){ txt('RECHARGEMENT',LW-40,y0+46,18,'#ffd24a','right','800'); ctx.fillStyle='#2a2f40'; ctx.fillRect(LW-330,y0+38,170,6); ctx.fillStyle='#ffd24a'; ctx.fillRect(LW-330,y0+38,170*(1-me.reloadT/ww.reload),6); }
       else if(ww.type!=='fist'){ stxt(String(me.ammos[s]),LW-92,y0+48,34,sel&&me.ammos[s]<=Math.ceil(ww.mag*.25)?'#ff6060':(sel?'#fff':'#8a93b3'),'right','800'); txt('/ '+ww.mag,LW-86,y0+48,16,'#8a93b3','left','700'); } }
+    ctx.save(); if(TCH) ctx.translate(200,0);
     const rdy=me.abCd<=0; ctx.fillStyle='rgba(8,10,16,.7)'; ctx.fillRect(24,LH-150,300,44); txt('L1  '+ag.ab.name.toUpperCase(),40,LH-120,18,rdy?'#ffe14a':'#7f88aa','left','800');
-    ctx.fillStyle='#2a2f40'; ctx.fillRect(190,LH-130,120,8); ctx.fillStyle=rdy?'#ffe14a':'#6a7396'; ctx.fillRect(190,LH-130,120*(rdy?1:1-me.abCd/ag.ab.cd),8);
+    ctx.fillStyle='#2a2f40'; ctx.fillRect(190,LH-130,120,8); ctx.fillStyle=rdy?'#ffe14a':'#6a7396'; ctx.fillRect(190,LH-130,120*(rdy?1:1-me.abCd/ag.ab.cd),8); ctx.restore();
   }
   if(!me.alive&&state!=='matchEnd'){ stxt('ÉLIMINÉ'+(MODE.br?' — #'+brPlace:''),LW/2,LH-86,30,'#ffb4b4','center','800'); stxt('👁 '+v.name+'   ·   ◀ ▶ / L1 R1 / clic : changer de joueur'+(MODE.br?'   ·   ✕ / Entrée : quitter':''),LW/2,LH-52,20,'#fff','center','700'); }
   if(storm&&me.alive){ const outside=Math.hypot(me.x-storm.cx,me.y-storm.cy)>storm.r; if(outside){ const g=ctx.createRadialGradient(LW/2,LH/2,LH*.3,LW/2,LH/2,LH*.9); g.addColorStop(0,'rgba(150,80,255,0)'); g.addColorStop(1,'rgba(150,80,255,.5)'); ctx.fillStyle=g; ctx.fillRect(0,0,LW,LH); stxt('DANS LA TEMPÊTE !',LW/2,150,30,'#d6b8ff','center','800'); } }
@@ -2073,18 +2076,27 @@ function drawBoard(){
    (réconciliation douce avec la position serveur) et interpole les autres joueurs (100 ms de retard). */
 const NET={on:false,ws:null,id:-1,token:null,code:'',priv:false,seq:0,sendT:0,buf:new Map(),stime:0,rtt:0,tries:0,snapT:0,lastTele:-1,ended:false,pending:{}};
 const Net={
+  url(){ let u=''; try{ u=(S.set&&S.set.server)||''; }catch(e){} if(!u||(/localhost|127\.0\.0\.1/.test(u)&&window.ONLINE&&window.ONLINE.wsUrl&&!/localhost|127\.0\.0\.1/.test(location.host))) u=defaultServer(); return u; },
+  warm(){ try{ const u=window.ONLINE&&window.ONLINE.wsUrl; if(u) fetch(u.replace(/^ws/,'http'),{mode:'no-cors',cache:'no-store'}).catch(()=>{}); }catch(e){} },
   join(){ return new Promise((res,rej)=>{
-    const url=(S.set.server||defaultServer()); let ws; try{ ws=new WebSocket(url); }catch(e){ return rej('adresse invalide'); }
-    let done=false; const to=setTimeout(()=>{ if(!done){ done=true; try{ ws.close(); }catch(e){} rej('délai dépassé'); } },4500);
-    ws.onopen=()=>{ const priv=cfg.vis===2; let code=''; if(priv){ code=(window.prompt('Salle privée : saisis un code à 4 lettres pour rejoindre, ou laisse vide pour en créer une.','')||'').trim(); }
-      NET.pending={t:'join',jwt:(typeof ACC!=='undefined'?ACC.jwt():''),name:S.name||'Joueur',agent:cfg.agent,weapon:Math.min(4,cfg.weapon),priv,code,map:cfg.map}; ws.send(JSON.stringify(NET.pending)); };
-    ws.onmessage=ev=>{ let m; try{ m=JSON.parse(ev.data); }catch(e){ return; }
-      if(m.t==='welcome'&&!done){ done=true; clearTimeout(to); NET.ws=ws; Net.begin(m,false); res(); }
-      else if(m.t==='err'&&!done){ done=true; clearTimeout(to); try{ ws.close(); }catch(e){} rej(m.msg); }
-      else if(NET.ws===ws) Net.msg(m); };
-    ws.onerror=()=>{ if(!done){ done=true; clearTimeout(to); rej('connexion refusée'); } };
-    ws.onclose=()=>{ if(NET.ws===ws&&NET.on&&!NET.ended) Net.lost(); };
-  }); },
+    const url=Net.url(), priv=cfg.vis===2, t0=Date.now(), deadline=t0+80000; let code='', finished=false, tries=0;
+    if(priv){ code=(window.prompt('Salle privée : saisis un code à 4 lettres pour rejoindre, ou laisse vide pour en créer une.','')||'').trim(); }
+    const fail=m=>{ if(finished) return; finished=true; rej(m); };
+    const attempt=()=>{ if(finished) return; tries++; let w, opened=false, over=false;
+      if(Date.now()-t0>3500){ netMsg='Réveil du serveur… (jusqu’à 1 min la première fois)'; try{ renderLobby(); }catch(e){} }
+      try{ w=new WebSocket(url); }catch(e){ return fail('adresse invalide'); }
+      const retry=()=>{ if(over||finished) return; over=true; clearTimeout(to); try{ w.close(); }catch(e){} if(Date.now()>deadline) return fail('délai dépassé'); setTimeout(attempt,1500); };
+      const to=setTimeout(retry,opened?15000:9000);
+      w.onopen=()=>{ opened=true; clearTimeout(to); setTimeout(()=>{ if(!finished&&!over&&NET.ws!==w) retry(); },12000);
+        NET.pending={t:'join',jwt:(typeof ACC!=='undefined'?ACC.jwt():''),name:S.name||'Joueur',agent:cfg.agent,weapon:Math.min(4,cfg.weapon),priv,code,map:cfg.map}; w.send(JSON.stringify(NET.pending)); };
+      w.onmessage=ev=>{ let m; try{ m=JSON.parse(ev.data); }catch(e){ return; }
+        if(m.t==='welcome'&&!finished){ finished=true; over=true; clearTimeout(to); NET.ws=w; Net.begin(m,false); res(); }
+        else if(m.t==='err'&&!finished){ over=true; finished=true; clearTimeout(to); try{ w.close(); }catch(e){} rej(m.msg); }
+        else if(NET.ws===w) Net.msg(m); };
+      w.onerror=()=>{ if(!opened) retry(); };
+      w.onclose=()=>{ if(NET.ws===w&&NET.on&&!NET.ended) Net.lost(); else if(!finished&&!over) retry(); };
+    };
+    attempt(); }); },
   begin(m,re){ NET.on=true; NET.ended=false; NET.id=m.id; NET.token=m.token; NET.code=m.code; NET.priv=m.priv; NET.tries=0; try{ sessionStorage.setItem('duel_token',m.token); }catch(e){}
     if(!re){ cfg.type='dm'; cfg.mode=modeIndex('dm',1); MODE=MODES[cfg.mode]; gd=2; ensureAudio(); loadMap(MAPDEFS[m.map]); useTheme(curTheme); applyQuality(); mmCache=null; menuEl.style.display='none'; CHESTS=[];
       ents=[]; NET.buf=new Map(); me=mkEnt(m.id,cfg.agent,Math.min(4,cfg.weapon),true,S.name||'TOI',m.id,m.id%8); me.team=m.id; ents.push(me); DM.target=m.kills; roundT=m.time; score=[0,0]; feed=[]; toasts=[]; matchKills=matchHeads=0; rewardInfo=null; specId=-1; paused=false; state='live'; gT=0; hitT=hurtT=0; zoomCur=1; startMusic();
@@ -2109,7 +2121,7 @@ const Net={
     else if(ev.t==='hit'){ if(ev.src===NET.id){ hitT=.18; hitHead=ev.head; e(ev.dst)&&(e(ev.dst).hitShow=1.5); snd(ev.head?'head':'hit',.8); TR.hits; } if(ev.dst===NET.id){ me.hp=ev.hp; hurtT=.7; shake=Math.max(shake,.25); snd('hit',.6); const s=e(ev.src); if(s) hurtAng=Math.atan2(s.y-me.y,s.x-me.x); } }
     else if(ev.t==='kill'){ const s=e(ev.src), d=e(ev.dst); if(s&&d){ feed.unshift({a:s.name,ah:s.hex,b:d.name,bh:d.hex,head:ev.head,t:5.5}); if(feed.length>6) feed.pop(); } if(ev.src===NET.id){ matchKills++; S.stats.kills++; if(ev.head){ matchHeads++; S.stats.heads++; } snd('kill',.9); } if(ev.dst===NET.id){ me.alive=false; me.hp=0; } if(d) d.alive=false; } },
   lost(){ if(NET.tries>=4){ Net.leave(true,'Connexion perdue.'); return; } NET.tries++; toast('Connexion perdue — reconnexion… ('+NET.tries+')','#ffb454');
-    setTimeout(()=>{ if(!NET.on) return; let ws; try{ ws=new WebSocket(S.set.server||defaultServer()); }catch(e){ return Net.lost(); }
+    setTimeout(()=>{ if(!NET.on) return; let ws; try{ ws=new WebSocket(Net.url()); }catch(e){ return Net.lost(); }
       ws.onopen=()=>ws.send(JSON.stringify({t:'join',token:NET.token})); ws.onmessage=ev=>{ let m; try{ m=JSON.parse(ev.data); }catch(e){ return; } if(m.t==='welcome'){ NET.ws=ws; Net.begin(m,true); } else if(m.t==='err'){ Net.leave(true,m.msg); } else if(NET.ws===ws) Net.msg(m); };
       ws.onerror=()=>{}; ws.onclose=()=>{ if(NET.ws===ws&&NET.on&&!NET.ended) Net.lost(); else if(NET.ws!==ws&&NET.on&&NET.tries<4&&!NET.ws) Net.lost(); }; NET.ws=null; setTimeout(()=>{ if(NET.on&&!NET.ws) Net.lost(); },2500); },1500); },
   leave(silent,msg){ try{ if(NET.ws&&NET.ws.readyState===1) NET.ws.send(JSON.stringify({t:'leave'})); NET.ws&&NET.ws.close(); }catch(e){} NET.ws=null; NET.on=false; NET.buf=new Map(); if(msg) netMsg=msg; showMenu(); },
@@ -2131,6 +2143,8 @@ function netTick(dt){
   if(!me.alive&&(inp.l1||inp.r1||inp.left||inp.right||inp.click)) specCycle((inp.l1||inp.left)?-1:1);
   if(!paused){ playerUpdate(dt); Net.send(dt); } netInterp();
 }
+
+setTimeout(()=>Net.warm(),600);
 
 'use strict';
 /* ====================== NEXUS : première carte compétitive (A / Mid / B) ======================
@@ -2534,7 +2548,7 @@ window.addEventListener('keydown',ev=>{ if(rebind&&state==='menu'){ ev.preventDe
 function pickMap(){ if(cfg.map>=0) return cfg.map; let m; do{ m=Math.random()*MAPDEFS.length|0; }while(MAPDEFS.length>1&&m===launch.last); return m; }
 function launchGame(){
   const online=(cfg.vis===1||cfg.vis===2)&&cfg.type!=='train';
-  if(online){ if(typeof Net==='undefined'||!Net.join){ netMsg='Module multijoueur indisponible.'; renderLobby(); return; } netMsg='Connexion au serveur…'; renderLobby(); Net.join().then(()=>{ netMsg=''; }).catch(e=>{ netMsg='Serveur injoignable ('+e+'). Lance « npm start » dans le dossier server, ou joue en solo.'; renderLobby(); }); return; }
+  if(online){ if(typeof Net==='undefined'||!Net.join){ netMsg='Module multijoueur indisponible.'; renderLobby(); return; } netMsg='Connexion au serveur…'; renderLobby(); Net.join().then(()=>{ netMsg=''; }).catch(e=>{ netMsg=(e&&String(e).length<80?e:'Serveur injoignable')+' — réessaie dans un instant, ou joue en solo.'; renderLobby(); }); return; }
   launch();
 }
 function launch(){

@@ -2651,7 +2651,8 @@ const PC={x:innerWidth/2,y:innerHeight/2,on:false,last:0,prevA:false,el:null,hov
   function loop(t){ requestAnimationFrame(loop); mk(); const dt=Math.min(.05,Math.max(.001,(t-PC.last)/1000)); PC.last=t;
     const g=(typeof getPad==='function')?getPad():null, menu=(typeof state!=='undefined')&&(state==='menu'||state==='menu_pending');
     const modal=['accm','instm'].some(id=>{ const e=document.getElementById(id); return e&&e.style.display&&e.style.display!=='none'; });
-    if(!g||(!menu&&!modal)){ if(PC.on){ PC.on=false; window.__vcur=false; PC.el.style.display='none'; if(PC.hov){ PC.hov.classList.remove('f'); PC.hov=null; } } PC.prevA=false; return; }
+    if(menu&&!modal&&g){ const ry0=dz(g.axes[3]||0); if(ry0){ const sc=scroller(document.querySelector('#menu .scroll, .scroll'))||scroller(document.querySelector('.fi.f')); const t=document.querySelector('.scroll'); const s2=sc||t; if(s2) s2.scrollTop+=ry0*900*dt; } }
+    if(!g||!modal){ if(PC.on){ PC.on=false; window.__vcur=false; PC.el.style.display='none'; if(PC.hov){ PC.hov.classList.remove('f'); PC.hov=null; } } PC.prevA=false; return; }
     const ax=dz(g.axes[0]||0), ay=dz(g.axes[1]||0), ry=dz(g.axes[3]||0), mag=Math.hypot(ax,ay);
     const dpad=[12,13,14,15].some(i=>g.buttons[i]&&g.buttons[i].pressed);
     if(dpad&&PC.on){ PC.on=false; window.__vcur=false; PC.el.style.display='none'; if(PC.hov){ PC.hov.classList.remove('f'); PC.hov=null; } }
@@ -2807,10 +2808,10 @@ function renderLobby(){
   stageSync(); applyFocus();
   const pn=document.getElementById('pname'); if(pn) pn.addEventListener('input',()=>{ S.name=pn.value.slice(0,14); save(); topEl.innerHTML=lobbyTop(); });
   const sv=document.getElementById('srv'); if(sv) sv.addEventListener('input',()=>{ S.set.server=sv.value.trim(); save(); });
-  footEl.innerHTML='Manette : stick gauche = curseur · ✕ clic · stick droit défiler · L1/R1 écrans · croix naviguer &nbsp;|&nbsp; En jeu : clic tirer · clic droit zoom · F interagir · R recharger · E capacité · Tab scores · Échap pause <span id="pad"></span>';
+  footEl.innerHTML='Manette : stick gauche / croix = naviguer · ✕ valider · stick droit défiler · L1/R1 écrans &nbsp;|&nbsp; En jeu : clic tirer · clic droit zoom · F interagir · R recharger · E capacité · Tab scores · Échap pause <span id="pad"></span>';
 }
 let showFocus=false;
-function applyFocus(){ const f=menuEl.querySelectorAll('.fi'); if(!f.length) return; focus=Math.max(0,Math.min(f.length-1,focus)); f.forEach((el,i)=>el.classList.toggle('f',showFocus&&i===focus)); }
+function applyFocus(){ const f=menuEl.querySelectorAll('.fi'); if(!f.length) return; focus=Math.max(0,Math.min(f.length-1,focus)); f.forEach((el,i)=>el.classList.toggle('f',showFocus&&i===focus)); const cur=f[focus]; if(showFocus&&cur){ try{ let sc=cur.parentElement; while(sc&&sc!==menuEl){ if(sc.scrollHeight>sc.clientHeight+2&&/auto|scroll/.test(getComputedStyle(sc).overflowY)) break; sc=sc.parentElement; } if(sc&&sc!==menuEl){ if(focus===0) sc.scrollTop=0; else if(focus===f.length-1) sc.scrollTop=sc.scrollHeight; else cur.scrollIntoView({block:'nearest'}); } else cur.scrollIntoView({block:'nearest'}); }catch(e){} } }
 menuEl.addEventListener('mousemove',()=>{ if(showFocus){ showFocus=false; applyFocus(); } });
 function setType(t){ cfg.type=t; if(t==='ranked'){ cfg.fmt=5; } if(t==='train') cfg.vis=3; else if(cfg.vis===3) cfg.vis=0; cfg.mode=modeIndex(cfg.type,cfg.fmt); ddOpen=null; }
 function act(a,v,d){

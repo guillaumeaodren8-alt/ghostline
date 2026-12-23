@@ -217,7 +217,7 @@ function shoot(e,extra,dmgMul){
   onNoise(e,mel?4:(w.pellets>1||w.scope?20:16));
   const eye=.5+e.z-(e.crouch||0)*.08;
   for(let p=0;p<w.pellets;p++){
-    const ang=e.a+(Math.random()-.5)*2*(w.spread+extra), dx=Math.cos(ang), dy=Math.sin(ang), wall=cast(e.x,e.y,dx,dy), gd=R.gd, gx=R.gx, gy=R.gy, sl=e.pitch+(Math.random()-.5)*2*(w.spread+extra)*.8;
+    const ang=e.a+(Math.random()-.5)*2*(w.spread+extra), dx=Math.cos(ang), dy=Math.sin(ang), wall=castZ(e,dx,dy), gd=R.gd, gx=R.gx, gy=R.gy, sl=e.pitch+(Math.random()-.5)*2*(w.spread+extra)*.8;
     let best=null,bt=mel?Math.min(wall,mel):wall,bz=0;
     for(const o of ents){ if(o.team===e.team||!o.alive) continue; const vx=o.x-e.x, vy=o.y-e.y, t=vx*dx+vy*dy; if(t<.1||t>bt) continue; const perp=Math.abs(vx*dy-vy*dx); if(perp>=(mel?.42:.23*(o.bscale||1))) continue;
       const hh=(eye+sl*t-o.z)/(o.bscale||1); if(hh<-.03||hh>.66) continue; best=o;bt=t;bz=hh; }
@@ -448,7 +448,7 @@ const cfg=S.cfg; if(!(cfg.mode>=0&&cfg.mode<MODES.length)) cfg.mode=4; if(!TYPES
 
 /* ====================== CARTES (DSL par quart, symétrie miroir) ====================== */
 const WALLCH={'#':1,'=':2,'%':3,'w':4,'m':5,'t':6,'f':7,'g':8,'k':9,'G':10,'C':11,'n':12,'o':13};
-const FLOORCH={'.':0,'-':1,'|':2,'z':3,',':4,'"':5,':':6,'a':9,'b':10,'d':11,'s':12,'q':13,'r':14,'i':15};
+const FLOORCH={'.':0,'-':1,'|':2,'z':3,',':4,'"':5,':':6,'a':9,'b':10,'d':11,'s':12,'q':13,'r':14,'i':15,'T':4};
 function mkQ(f){ return Array.from({length:15},()=>Array(26).fill(f)); }
 function qr(Q,x,y,w,h,c){ for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++) if(i>=0&&i<26&&j>=0&&j<15) Q[j][i]=c; }
 function qp(Q,x,y,c){ qr(Q,x,y,1,1,c); }
@@ -665,7 +665,7 @@ function callAt(e){ const L=CUR&&CUR.callsFull; if(!L) return ''; let best='',bd
 function genBR(){
   const W=112, H=72, R_=(a,b)=>a+Math.floor(Math.random()*(b-a+1)), rnd=()=>Math.random();
   const G=Array.from({length:H},()=>Array(W).fill('q')), BI=new Uint8Array(W*H); // biomes : 0 ville 1 désert 2 neige 3 forêt 4 montagne
-  const chestAbs=[], pads=[], lairs=[];
+  const chestAbs=[], pads=[], lairs=[], FLR=()=>'T';
   const seeds=[[56,36,0],[96,58,1],[16,14,2],[16,58,3],[96,14,4]];
   const ph=[rnd()*6,rnd()*6,rnd()*6,rnd()*6];
   const FL=['.','d','s','q','r'];
@@ -684,6 +684,19 @@ function genBR(){
   for(const y of hr) rr(30,y+1,53,1,'-'); for(const x of vr) rr(x+1,14,1,45,'|');
   for(const s of seeds.slice(1)){ const dx=s[0]<56?-1:1; road(dx<0?30:83,36,s[0],s[1]<36?s[1]+6:s[1]-6,2,'r'); }
   for(const x of vr) for(const y of hr) rr(x,y,3,3,'.');
+  /* tours / immeubles à étages : noyau 5x5 surélevé + rampe qui monte en spirale autour (7x7) */
+  const TW=[], occ=new Uint8Array(W*H);
+  const towerAt=(x,y,bi)=>{ for(let j=y-1;j<y+8;j++)for(let i=x-1;i<x+8;i++){ if(i<3||j<3||i>W-4||j>H-4) return false; if(occ[j*W+i]) return false; const c=G[j][i]; if(WALLCH[c]||c===':') return false; if(i>=x&&i<x+7&&j>=y&&j<y+7){ if(c==='.'||c==='-'||c==='|'||c==='r') return false; if(bio(i,j)!==bi) return false; } } return true; };
+  const putTower=(x,y,H,kind,bi,base)=>{ for(let j=y-1;j<y+8;j++)for(let i=x-1;i<x+8;i++) occ[j*W+i]=1; TW.push({x,y,H,kind,base}); pads.push([x-1,y-1,9,9]); };
+  const tryTowers=(bi,n,Hs,kinds,minD,area)=>{ let t=0,k=0; while(k<n&&t++<4000){ const x=R_(area[0],area[1]), y=R_(area[2],area[3]);
+      if(!towerAt(x,y,bi)) continue; if(bi===0&&Math.hypot(x+3-57,y+3-37)<9) continue; let ok=true; for(const o of TW) if(Math.hypot(o.x-x,o.y-y)<minD) ok=false; if(!ok) continue;
+      putTower(x,y,Hs[k%Hs.length],kinds[k%kinds.length],bi,0); k++; } return k; };
+  tryTowers(0,5,[2.4,2.8,3.0,2.6,3.2],['sky'],13,[32,76,14,54]);
+  tryTowers(1,1,[3.4],['ctrl'],20,[78,100,40,64]);
+  tryTowers(2,1,[2.4],['cabin'],20,[8,26,6,26]);
+  tryTowers(3,1,[2.8],['watch'],20,[8,26,46,64]);
+  /* montagne : tour de guet sur le plateau du fort */
+  putTower(86,9,2.6,'watch',4,2.4);
   /* bâtiments */
   const building=(x,y,w,h,wall,noDoorFace)=>{ rr(x,y,w,h,wall); rr(x+1,y+1,w-2,h-2,':');
     const sides=['n','s','w','e']; for(let d=0;d<2;d++){ const s=sides[R_(0,3)];
@@ -691,7 +704,7 @@ function genBR(){
     if(w>=7&&h>=6) G[y+(h>>1)][x+(w>>1)]='k';
     chestAbs.push([x+R_(1,w-2)+.5,y+R_(1,h-2)+.5,rnd()<.6?'loot':'heal']); if(rnd()<.5) chestAbs.push([x+R_(1,w-2)+.5,y+R_(1,h-2)+.5,rnd()<.5?'loot':'power']);
     pads.push([x-1,y-1,w+2,h+2]); };
-  const free=(x,y,w,h)=>{ for(let j=y-1;j<y+h+1;j++)for(let i=x-1;i<x+w+1;i++){ if(i<2||j<2||i>W-3||j>H-3) return false; const c=G[j][i]; if(c==='.'||c==='-'||c==='|'||WALLCH[c]||c===':') return false; } return true; };
+  const free=(x,y,w,h)=>{ for(let j=y-1;j<y+h+1;j++)for(let i=x-1;i<x+w+1;i++){ if(i<2||j<2||i>W-3||j>H-3||occ[j*W+i]) return false; const c=G[j][i]; if(c==='.'||c==='-'||c==='|'||WALLCH[c]||c===':') return false; } return true; };
   const place=(biome,n,wr,hr2,walls)=>{ let t=0,k=0; while(k<n&&t++<n*60){ const x=R_(3,W-12), y=R_(3,H-10), w=R_(wr[0],wr[1]), h=R_(hr2[0],hr2[1]); if(bio(x+w/2,y+h/2)!==biome||!free(x,y,w,h)) continue; building(x,y,w,h,walls[R_(0,walls.length-1)]); k++; } };
   place(0,26,[6,10],[5,8],['#','=','%']);
   place(1,7,[5,8],[4,6],['%','%','=']);        // villages de terre
@@ -701,9 +714,9 @@ function genBR(){
   /* fort sur le plateau de la montagne */
   { const fx=92, fy=12, fw=14, fh=10; rr(fx,fy,fw,fh,'='); rr(fx+1,fy+1,fw-2,fh-2,':'); G[fy][fx+6]=':'; G[fy][fx+7]=':'; G[fy+fh-1][fx+5]=':'; G[fy+fh-1][fx+6]=':'; G[fy+4][fx]=':'; G[fy+5][fx]=':'; G[fy+4][fx+fw-1]=':'; G[fy+5][fx+fw-1]=':';
     for(const [a,b] of [[2,2],[fw-3,2],[2,fh-3],[fw-3,fh-3]]) G[fy+b][fx+a]='o';
-    chestAbs.push([fx+4.5,fy+4.5,'power'],[fx+9.5,fy+4.5,'power'],[fx+7.5,fy+6.5,'loot']); pads.push([fx-3,fy-3,fw+6,fh+6]); lairs.push({x:fx+7,y:fy+5,kind:'warden'}); }
+    chestAbs.push([fx+4.5,fy+4.5,'power'],[fx+9.5,fy+4.5,'power'],[fx+7.5,fy+6.5,'loot']); pads.push([fx-3,fy-3,fw+6,fh+6]); }
   /* décor par biome */
-  for(let y=2;y<H-2;y++) for(let x=2;x<W-2;x++){ const c=G[y][x], b=BI[y*W+x]; if(WALLCH[c]||c===':'||c==='.'||c==='-'||c==='|') continue; const r=rnd();
+  for(let y=2;y<H-2;y++) for(let x=2;x<W-2;x++){ const c=G[y][x], b=BI[y*W+x]; if(WALLCH[c]||c===':'||c==='.'||c==='-'||c==='|'||occ[y*W+x]) continue; const r=rnd();
     if(b===1){ if(r<.028) G[y][x]='C'; else if(r<.036) G[y][x]='o'; }
     else if(b===2){ if(r<.06) G[y][x]='n'; else if(r<.068) G[y][x]='o'; }
     else if(b===3){ if(r<.095) G[y][x]='t'; else if(r<.1) G[y][x]='o'; }
@@ -715,7 +728,6 @@ function genBR(){
   for(let i=0;i<46;i++){ const x=R_(30,82), y=R_(14,58); if(G[y][x]==='.') G[y][x]='m'; }
   /* tanières des boss : clairière dégagée avec butin */
   const lair=(kind,cx,cy)=>{ for(let j=-3;j<=3;j++)for(let i=-3;i<=3;i++){ const c=G[cy+j][cx+i]; if(WALLCH[c]&&c!=='='&&c!=='#'&&c!=='%') G[cy+j][cx+i]=FL[bio(cx,cy)]; } G[cy][cx]=FL[bio(cx,cy)]; lairs.push({x:cx+.5,y:cy+.5,kind}); chestAbs.push([cx+2.5,cy+2.5,'power'],[cx-1.5,cy-1.5,'loot']); pads.push([cx-4,cy-4,9,9]); };
-  lair('scorpion',92,52); lair('yeti',16,10); lair('titan',14,58);
   /* butin supplémentaire hors bâtiments */
   for(let i=0;i<46;i++){ const x=R_(3,W-4), y=R_(3,H-4), c=G[y][x]; if(!WALLCH[c]&&c!==':') chestAbs.push([x+.5,y+.5,rnd()<.7?'loot':'heal']); }
   /* accessibilité */
@@ -737,8 +749,24 @@ function genBR(){
   for(let it=0;it<60;it++){ let ch=0; for(let y=1;y<H-1;y++) for(let x=1;x<W-1;x++){ const i=y*W+x; if(pin[i]) continue; let h=HB[i]; for(const j of [i-1,i+1,i-W,i+W]){ if(h>HB[j]+.17){ h=HB[j]+.17; } else if(h<HB[j]-.17){ h=HB[j]-.17; } } if(h!==HB[i]){ HB[i]=h; ch++; } } if(!ch) break; }
   /* les cases pinned peuvent encore frôler une pente : on lisse en remontant */
   for(let it=0;it<40;it++){ let ch=0; for(let y=1;y<H-1;y++) for(let x=1;x<W-1;x++){ const i=y*W+x; for(const j of [i+1,i+W]){ const d=HB[i]-HB[j]; if(Math.abs(d)>.19){ const t=pin[i]&&!pin[j]?j:(!pin[i]&&pin[j]?i:(HB[i]>HB[j]?j:i)); if(HB[i]>HB[j]){ if(t===j) HB[j]=HB[i]-.18; else HB[i]=HB[j]+.18; } else { if(t===i) HB[i]=HB[j]-.18; else HB[j]=HB[i]-.18; } ch++; } } } if(!ch) break; }
+  /* applique les tours (après lissage) */
+  for(const t of TW){ const {x,y,H:Ht,kind}=t; let base=t.base; if(!base){ let sm=0; for(let j=y;j<y+7;j++)for(let i=x;i<x+7;i++) sm+=HB[j*W+i]; base=Math.round(sm/49*10)/10; }
+    for(let j=y-1;j<y+8;j++)for(let i=x-1;i<x+8;i++){ HB[j*W+i]=base; }
+    const set=(i,j,h,ch)=>{ HB[j*W+i]=Math.round(h*50)/50; if(ch) G[j][i]=ch; };
+    for(let j=y;j<y+7;j++)for(let i=x;i<x+7;i++){ if(G[j][i]!=='.'||true) G[j][i]=FLR(bio(x+3,y+3)); }
+    for(let j=y+1;j<y+6;j++)for(let i=x+1;i<x+6;i++) set(i,j,base+Ht,'T');
+    const path=[]; for(let i=0;i<7;i++) path.push([x+i,y]); for(let j=1;j<7;j++) path.push([x+6,y+j]); for(let i=5;i>=0;i--) path.push([x+i,y+6]); for(let j=5;j>=1;j--) path.push([x,y+j]);
+    let N=Math.ceil(Ht/.18); const isCorner=(p)=>(p[0]===x||p[0]===x+6)&&(p[1]===y||p[1]===y+6); while(N<path.length&&isCorner(path[N-1])) N++;
+    for(let k=0;k<N;k++){ const [i,j]=path[k]; set(i,j,base+Math.min(Ht,(k+1)*.18),'T'); }
+    const cx=x+3, cy=y+3;
+    if(kind==='ctrl'||kind==='cabin'){ const wc=kind==='ctrl'?'#':'=';
+      for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){ if(!i&&!j) continue; G[cy+j][cx+i]=((i+j)%2===0&&(i||j))?(wc):'G'; }
+      G[cy+1][cx]=':'; G[cy+1][cx]='T'; HB[(cy+1)*W+cx]=base+Ht; G[cy][cx]='T'; chestAbs.push([cx+.5,cy+.5,'power']); chestAbs.push([cx+2.5,y+1.5,'loot']); }
+    else if(kind==='sky'){ G[y+2][x+2]='m'; G[y+4][x+4]='m'; G[y+2][x+4]='m'; chestAbs.push([cx+.5,cy+.5,'power']); }
+    else { G[y+2][x+4]='m'; chestAbs.push([cx+.5,cy+.5,'power']); }
+    if(Math.random()<1) chestAbs.push([x+3.5,y+7.5,'loot']); }
   for(let i=0;i<W*H;i++) HB[i]=Math.round(HB[i]*50)/50;
-  return {name:'Île de Fer',theme:0,desc:'Ville, désert, neige, forêt, montagne. Zone qui se referme, 3 boss.',rows:G.map(r=>r.join('')),lanes:[],chestQ:[],chestAbs,br:true,biome:BI,bw:W,lairs,heights:(arr)=>{ arr.set(HB); }};
+  return {name:'Île de Fer',theme:0,desc:'Ville, désert, neige, forêt, montagne. Zone qui se referme. Tours et immeubles à étages pour sniper.',rows:G.map(r=>r.join('')),lanes:[],chestQ:[],chestAbs,br:true,biome:BI,bw:W,lairs,heights:(arr)=>{ arr.set(HB); }};
 }
 
 'use strict';
@@ -2662,13 +2690,13 @@ function rowH(label,val,a,v){ return '<div class="row fi" data-a="'+a+'" data-v=
 const SEC=(t)=>'<div class="sec">'+t+'</div>';
 
 /* ---------- barre de configuration ---------- */
-function npOpts(){ return cfg.type==='br'?[30,50,70,100]:[4,6,8,10,12,14,16]; }
+function npOpts(){ return cfg.type==='br'?[50,70,100]:[4,6,8,10,12,14,16]; }
 function mapName(i){ return i<0?'Aléatoire':MAPDEFS[i].name; }
 function ddDefs(){
   const L=[], t=cfg.type;
   L.push({k:'type',label:'MODE',val:(TYPES.find(x=>x[0]===t)||TYPES[0])[1],opts:TYPES.map(x=>x[1]),cur:TYPES.findIndex(x=>x[0]===t)});
   if(t==='tact'||t==='elim') L.push({k:'fmt',label:'FORMAT',val:cfg.fmt+'v'+cfg.fmt,opts:['1v1','2v2','3v3','5v5'],cur:[1,2,3,5].indexOf(cfg.fmt)});
-  if(t==='dm'||t==='br'){ const o=npOpts(); if(!o.includes(cfg.np)) cfg.np=o[o.length-1]; L.push({k:'np',label:'JOUEURS',val:String(cfg.np),opts:o.map(String),cur:o.indexOf(cfg.np)}); }
+  if(t==='dm'||t==='br'){ const o=npOpts(); if(!o.includes(cfg.np)) cfg.np=t==='br'?o[1]:o[o.length-1]; L.push({k:'np',label:'JOUEURS',val:String(cfg.np),opts:o.map(String),cur:o.indexOf(cfg.np)}); }
   if(t==='tact'||t==='elim') L.push({k:'npx',label:'JOUEURS',val:String(cfg.fmt*2),opts:[String(cfg.fmt*2)],cur:0,fixed:1});
   if(t!=='train') L.push({k:'vis',label:'PARTIE',val:['Solo (bots)','Public (en ligne)','Privé (en ligne)','Entraînement'][cfg.vis|0],opts:['Solo (bots)','Public (en ligne)','Privé (en ligne)','Entraînement'],cur:cfg.vis|0});
   if(t==='ranked') L.push({k:'rk',label:'RANG',val:TIERS[myTier()]+' · '+S.rp+' RP',opts:[TIERS[myTier()]],cur:0,fixed:1});
@@ -2895,6 +2923,7 @@ function toast(s,c){ toasts.unshift({s,c:c||'#fff',t:3.2}); if(toasts.length>4) 
 
 /* ====================== GEOMETRIE ====================== */
 const R={d:0,side:0,wx:0,cell:0,mx:0,my:0};
+let CZ=-1;
 function cast(ox,oy,dx,dy){
   let mx=Math.floor(ox), my=Math.floor(oy);
   const ddx=Math.abs(1/(dx||1e-9)), ddy=Math.abs(1/(dy||1e-9));
@@ -2902,17 +2931,18 @@ function cast(ox,oy,dx,dy){
   if(dx<0){sx=-1;sdx=(ox-mx)*ddx}else{sx=1;sdx=(mx+1-ox)*ddx}
   if(dy<0){sy=-1;sdy=(oy-my)*ddy}else{sy=1;sdy=(my+1-oy)*ddy}
   let side=0,c=0,n=0; R.gd=-1;
-  while(n++<120){ if(sdx<sdy){sdx+=ddx;mx+=sx;side=0}else{sdy+=ddy;my+=sy;side=1} c=cellAt(mx,my); if(c===10){ if(R.gd<0){ R.gd=side===0?sdx-ddx:sdy-ddy; R.gx=mx; R.gy=my; } c=0; continue; } if(c) break; }
+  while(n++<120){ if(sdx<sdy){sdx+=ddx;mx+=sx;side=0}else{sdy+=ddy;my+=sy;side=1} c=cellAt(mx,my); if(c===10){ if(R.gd<0){ R.gd=side===0?sdx-ddx:sdy-ddy; R.gx=mx; R.gy=my; } c=0; continue; } if(c){ if(CZ>=0&&HAS_H&&CZ>=gh(mx,my)+1.3+.35){ c=0; continue; } break; } }
   const d=side===0?sdx-ddx:sdy-ddy;
   R.d=d;R.side=side;R.cell=c;R.mx=mx;R.my=my;
   const hit=side===0?oy+d*dy:ox+d*dx; R.wx=hit-Math.floor(hit);
   return d;
 }
+function castZ(e,dx,dy){ CZ=HAS_H?(e.z||0)+.9:-1; const d=cast(e.x,e.y,dx,dy); CZ=-1; return d; }
 function canStand(x,y,r){ return !cellAt(Math.floor(x-r),Math.floor(y-r))&&!cellAt(Math.floor(x+r),Math.floor(y-r))&&!cellAt(Math.floor(x-r),Math.floor(y+r))&&!cellAt(Math.floor(x+r),Math.floor(y+r)); }
 function stepOK(e,x,y){ if(!HAS_H) return true; const r=.2, m=e.z+.22; return gh(x-r,y-r)<=m&&gh(x+r,y-r)<=m&&gh(x-r,y+r)<=m&&gh(x+r,y+r)<=m; }
 function moveEnt(e,dx,dy){ if(canStand(e.x+dx,e.y,.2)&&stepOK(e,e.x+dx,e.y)) e.x+=dx; if(canStand(e.x,e.y+dy,.2)&&stepOK(e,e.x,e.y+dy)) e.y+=dy; }
 function hOK(a,b){ return !HAS_H||Math.abs(HGT[a]-HGT[b])<=.2; }
-function los(a,t){ const dx=t.x-a.x, dy=t.y-a.y, d=Math.hypot(dx,dy); if(d<.01) return true; cast(a.x,a.y,dx/d,dy/d); return R.d>=d-.05; }
+function los(a,t){ const dx=t.x-a.x, dy=t.y-a.y, d=Math.hypot(dx,dy); if(d<.01) return true; CZ=HAS_H?(a.z||0)+.9:-1; cast(a.x,a.y,dx/d,dy/d); CZ=-1; return R.d>=d-.05; }
 function losPt(ax,ay,tx,ty){ const dx=tx-ax, dy=ty-ay, d=Math.hypot(dx,dy); if(d<.01) return true; cast(ax,ay,dx/d,dy/d); return R.d>=d-.05; }
 function angDiff(a,b){ let d=a-b; while(d>Math.PI)d-=2*Math.PI; while(d<-Math.PI)d+=2*Math.PI; return d; }
 function turnTo(e,want,dt,rate){ const d=angDiff(want,e.a), m=rate*dt; e.a+=Math.max(-m,Math.min(m,d)); }
@@ -3027,8 +3057,7 @@ function startBR(){
   ents=[]; let id=0; const names=['Kira','Odin','Lynx','Mako','Zed','Vex','Juno','Rook','Echo','Axel','Nyx','Sol','Pike','Dax','Rin','Bolt','Ash','Cleo','Tano','Ivo','Mira','Hex','Orla','Jett','Ruby','Finn','Lola','Kane','Yuki'];
   me=mkEnt(0,cfg.agent,FIST,true,S.name||'TOI',id++,0,FIST); ents.push(me);
   BRN=Math.max(10,Math.min(100,cfg.np||30)); for(let k=1;k<BRN;k++){ const ai=Math.random()*AGENTS.length|0; ents.push(mkEnt(k,ai,FIST,false,names[(k-1)%names.length]+'_'+(10+k),id++,k%8,FIST)); }
-  for(const e of ents){ e.ammos=[999,999]; e.hp=e.maxhp=100; e.alive=true; if(!e.human){ const b=Math.min(4,gd+1); e.diff=Math.random()<.3?Math.min(4,b+1):b; e.bold=Math.random()<.55; e.aggr=.35+Math.random()*.65; } }
-  mkBosses(id);
+  for(const e of ents){ e.ammos=[999,999]; e.hp=e.maxhp=100; e.alive=true; if(!e.human){ e.diff=Math.random()<.45?4:3; e.bold=Math.random()<.55; e.aggr=.35+Math.random()*.65; } }
   gT=0; roundT=0; TK={}; hitT=hurtT=0; zoomCur=1;
   brSpots=ents.slice(1).map(()=>snapOpen(4+Math.random()*(MW-8),4+Math.random()*(MH-8)));
   dropC={x:MW/2,y:MH/2,t:30}; state='drop';

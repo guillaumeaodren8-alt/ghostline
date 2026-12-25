@@ -2652,7 +2652,10 @@ function trWeapon(d){ const cur=me.weapons[0]===FIST&&me.cur===0?6:me.weapons[0]
 /* ---------- HUD des modes ---------- */
 function drawDMTop(v){
   const cx=LW/2; ctx.fillStyle='rgba(8,10,16,.72)'; ctx.fillRect(cx-230,0,460,60); ctx.fillStyle='#5be3ff'; ctx.fillRect(cx-230,0,5,60);
-  if(MODE.dm){ const L=ents.slice().sort((a,b)=>b.kills-a.kills), lead=L[0], tm=Math.max(0,Math.ceil(roundT));
+  if(MODE.dm&&NET.on&&NET.tfmt){ const tm=Math.max(0,Math.ceil(roundT)), mt=me.team, a=NET.tk?NET.tk[mt]:0, b=NET.tk?NET.tk[1-mt]:0;
+    stxt(String(a),cx-150,42,36,TEAMS[mt].hex,'center','800'); stxt(Math.floor(tm/60)+':'+String(tm%60).padStart(2,'0'),cx,36,26,'#fff','center','700'); stxt(String(b),cx+150,42,36,TEAMS[1-mt].hex,'center','800');
+    stxt('DUEL D’ÉQUIPES '+NET.tfmt+' · premier à '+DM.target,cx,54,11,'#9aa3c4','center','600'); stxt('MON ÉQUIPE',cx-150,16,11,'#9aa3c4','center','700'); stxt('ADVERSAIRES',cx+150,16,11,'#9aa3c4','center','700'); }
+  else if(MODE.dm){ const L=ents.slice().sort((a,b)=>b.kills-a.kills), lead=L[0], tm=Math.max(0,Math.ceil(roundT));
     stxt(String(me.kills),cx-150,42,36,'#5be3ff','center','800'); stxt(Math.floor(tm/60)+':'+String(tm%60).padStart(2,'0'),cx,36,26,'#fff','center','700');
     stxt(String(lead.kills),cx+150,42,36,lead===me?'#ffd24a':'#ff7a7a','center','800'); stxt('DEATHMATCH · premier à '+DM.target+' · meilleur : '+lead.name,cx,54,11,'#9aa3c4','center','600'); stxt('TOI',cx-150,16,11,'#9aa3c4','center','700'); }
   else drawTrainPanel(v);
@@ -2712,7 +2715,7 @@ const Net={
       const retry=()=>{ if(over||finished) return; over=true; clearTimeout(to); try{ w.close(); }catch(e){} if(Date.now()>deadline) return fail('délai dépassé'); setTimeout(attempt,1500); };
       const to=setTimeout(retry,opened?15000:9000);
       w.onopen=()=>{ opened=true; clearTimeout(to); setTimeout(()=>{ if(!finished&&!over&&NET.ws!==w) retry(); },12000);
-        NET.pending={t:'join',jwt:(typeof ACC!=='undefined'?ACC.jwt():''),name:S.name||'Joueur',agent:cfg.agent,weapon:Math.min(4,cfg.weapon),priv,code,map:cfg.map}; w.send(JSON.stringify(NET.pending)); };
+        NET.pending={t:'join',jwt:(typeof ACC!=='undefined'?ACC.jwt():''),name:S.name||'Joueur',agent:cfg.agent,weapon:Math.min(4,cfg.weapon),priv,code,map:cfg.map,ticket:(typeof GRP!=='undefined'&&GRP.goTicket)||''}; w.send(JSON.stringify(NET.pending)); };
       w.onmessage=ev=>{ let m; try{ m=JSON.parse(ev.data); }catch(e){ return; }
         if(m.t==='welcome'&&!finished){ finished=true; over=true; clearTimeout(to); NET.ws=w; Net.begin(m,false); res(); }
         else if(m.t==='err'&&!finished){ over=true; finished=true; clearTimeout(to); try{ w.close(); }catch(e){} rej(m.msg); }
@@ -2723,17 +2726,17 @@ const Net={
     attempt(); }); },
   begin(m,re){ NET.on=true; NET.ended=false; NET.id=m.id; NET.token=m.token; NET.code=m.code; NET.priv=m.priv; NET.tries=0; try{ sessionStorage.setItem('duel_token',m.token); }catch(e){}
     if(!re){ cfg.type='dm'; cfg.mode=modeIndex('dm',1); MODE=MODES[cfg.mode]; gd=2; ensureAudio(); loadMap(MAPDEFS[m.map]); useTheme(curTheme); applyQuality(); mmCache=null; menuEl.style.display='none'; CHESTS=[];
-      ents=[]; NET.buf=new Map(); me=mkEnt(m.id,cfg.agent,Math.min(4,cfg.weapon),true,S.name||'TOI',m.id,m.id%8); me.team=m.id; ents.push(me); DM.target=m.kills; roundT=m.time; score=[0,0]; feed=[]; toasts=[]; matchKills=matchHeads=0; matchDmg=0; dmgPops=[]; killB=null; lastKillT=0; lastStreak=0; rewardInfo=null; specId=-1; paused=false; state='live'; gT=0; hitT=hurtT=0; zoomCur=1; startMusic();
+      ents=[]; NET.buf=new Map(); me=mkEnt(m.id,cfg.agent,Math.min(4,cfg.weapon),true,S.name||'TOI',m.id,m.id%8); me.team=(m.team===0||m.team===1)?m.team:m.id; NET.tfmt=m.fmt||''; NET.tk=[0,0]; NET.tm=null; score=[0,0]; if(NET.tfmt){ me.hex=TEAMS[me.team].hex; } ents.push(me); DM.target=m.kills; roundT=m.time; score=[0,0]; feed=[]; toasts=[]; matchKills=matchHeads=0; matchDmg=0; dmgPops=[]; killB=null; lastKillT=0; lastStreak=0; rewardInfo=null; specId=-1; paused=false; state='live'; gT=0; hitT=hurtT=0; zoomCur=1; startMusic();
       toast('Salle '+m.code+(m.priv?' (privée) — partage ce code':' (publique)'),'#5be3ff'); }
     else toast('Reconnecté','#58e08a'); },
   msg(m){
     if(m.t==='snap') Net.snap(m);
-    else if(m.t==='end'){ NET.ended=true; for(const r of m.rank){ const e=ents.find(x=>x.id===r.id); if(e){ e.kills=r.k; e.deaths=r.d; } } me.kills=(m.rank.find(r=>r.id===NET.id)||{k:me.kills}).k; finishMatch(); }
+    else if(m.t==='end'){ NET.ended=true; NET.tm=m.tm||null; for(const r of m.rank){ const e=ents.find(x=>x.id===r.id); if(e){ e.kills=r.k; e.deaths=r.d; } } me.kills=(m.rank.find(r=>r.id===NET.id)||{k:me.kills}).k; finishMatch(); }
     else if(m.t==='restart'){ NET.ended=false; state='live'; matchKills=0; rewardInfo=null; menuEl.style.display='none'; toast('Nouvelle partie !','#5be3ff'); }
     else if(m.t==='pong'){ NET.rtt=performance.now()-m.c; } },
-  snap(m){ NET.stime=m.time; roundT=m.time; NET.snapT=performance.now(); const seen=new Set();
+  snap(m){ NET.stime=m.time; roundT=m.time; if(m.tk){ NET.tk=m.tk; score=m.tk.slice(); } NET.snapT=performance.now(); const seen=new Set();
     for(const p of m.ps){ seen.add(p.id); let e=p.id===NET.id?me:ents.find(x=>x.id===p.id);
-      if(!e){ e=mkEnt(p.id,p.ag,p.w,false,p.n,p.id,p.id%8); e.team=p.id; e.x=p.x; e.y=p.y; ents.push(e); toast(p.n+' a rejoint la partie','#9aa3c4'); }
+      if(!e){ e=mkEnt(p.id,p.ag,p.w,false,p.n,p.id,p.id%8); e.team=(p.tm===0||p.tm===1)?p.tm:p.id; if(p.tm===0||p.tm===1) e.hex=TEAMS[p.tm].hex; e.x=p.x; e.y=p.y; ents.push(e); toast(p.n+' a rejoint la partie','#9aa3c4'); }
       e.name=p.n; e.kills=p.k; e.deaths=p.d; e.hpPrev=(typeof e.hp==='number'?e.hp:p.hp); e.hp=p.hp; e.hpEv=undefined; e.netAl=!!p.al;
       if(p.id===NET.id){ const was=e.alive; if(p.tl!==NET.lastTele){ NET.lastTele=p.tl; e.x=p.x; e.y=p.y; e.z=p.z; e.vx=e.vy=0; e.hp=e.maxhp=AGENTS[e.ai].hp; e.ammos=[WEAPONS[e.weapons[0]].mag,WEAPONS[PISTOL].mag]; e.cur=0; e.reloadT=0; if(!was&&p.al) specId=-1; }
         e.alive=!!p.al; if(e.alive){ const dx=p.x-e.x, dy=p.y-e.y, d=Math.hypot(dx,dy); if(d>.8){ e.x=p.x; e.y=p.y; } else { e.x+=dx*.12; e.y+=dy*.12; } } }
@@ -2963,7 +2966,7 @@ const GRP={ws:null,authed:false,pseudo:'',p:null,friends:[],inv:[],results:[],fq
   isLeader(){ return !!(GRP.p&&GRP.pseudo&&GRP.p.leader===GRP.pseudo); },
   size(){ return GRP.p?GRP.p.members.length:1; },
   ready(){ return !!(GRP.authed&&GRP.p); },
-  mode(){ return {type:cfg.type,squad:cfg.squad|0||1,vis:cfg.vis|0,fmt:cfg.fmt|0,map:typeof cfg.map==='number'?cfg.map:-1}; },
+  mode(){ return {type:cfg.type,squad:cfg.squad|0||1,vis:cfg.vis|0,fmt:cfg.fmt|0,map:typeof cfg.map==='number'?cfg.map:-1,team:(cfg.type==='dm'&&cfg.vis>=1)?(cfg.tfmt||''):''}; },
   send(o){ if(GRP.ws&&GRP.ws.readyState===1){ GRP.ws.send(JSON.stringify(o)); return true; } return false; },
   connect(){ if(GRP.ws||!ACC.s||typeof Net==='undefined') return; let w; try{ w=new WebSocket(Net.url()); }catch(e){ return; } GRP.ws=w;
     w.onopen=()=>{ w.send(JSON.stringify({t:'hello',token:ACC.s.token,agent:cfg.agent|0})); clearTimeout(GRP.ht); GRP.ht=setTimeout(()=>{ if(GRP.ws===w&&!GRP.authed){ GRP.noSrv=true; GRP.drawAll(); } },12000); };
@@ -2988,16 +2991,16 @@ const GRP={ws:null,authed:false,pseudo:'',p:null,friends:[],inv:[],results:[],fq
     case 'kicked': GRP.note('Tu as été expulsé du groupe.','er'); break;
     case 'results': GRP.results=m.list||[]; GRP.drawModal(); break;
     case 'perr': GRP.err(m.msg); break;
-    case 'go': GRP.go(m.room); break; } },
+    case 'go': GRP.goTicket=m.ticket||''; GRP.goTeam=m.team; GRP.goFmt=m.fmt||''; GRP.go(m.room); break; } },
   reply(code,acc){ GRP.inv=GRP.inv.filter(i=>i.code!==code); GRP.send({t:'invite_reply',code,accept:!!acc}); },
   /* applique le mode du chef chez les membres ; le chef pousse son propre mode */
   applyMode(old){ const p=GRP.p; if(!p||GRP.isLeader()) return; const k=JSON.stringify(p.mode); if(k===GRP.lastPartyKey) return; GRP.lastPartyKey=k; const m=p.mode;
-    if(typeof state==='undefined'||state!=='menu') return; try{ setType(m.type); cfg.squad=m.squad; cfg.fmt=m.fmt; cfg.vis=m.vis; if(m.map>=0) cfg.map=m.map; renderLobby(); }catch(e){} },
-  go(room){ GRP.goCode=room; try{ cfg.type='dm'; cfg.vis=2; setType('dm'); cfg.vis=2; }catch(e){} GRP.note('🚀 Lancement de la partie du groupe…','ok'); launchGame(); },
+    if(typeof state==='undefined'||state!=='menu') return; try{ setType(m.type); cfg.squad=m.squad; cfg.fmt=m.fmt; cfg.vis=m.vis; cfg.tfmt=m.team||''; if(m.map>=0) cfg.map=m.map; renderLobby(); }catch(e){} },
+  go(room){ GRP.goCode=room; try{ cfg.type='dm'; cfg.vis=2; setType('dm'); cfg.vis=2; cfg.tfmt=GRP.goFmt||''; }catch(e){} GRP.note('🚀 Lancement de la partie du groupe…','ok'); launchGame(); },
   /* garde de lancement : renvoie true si le groupe prend la main */
   intercept(){ if(!GRP.ready()||GRP.size()<2) return false; if(!GRP.isLeader()){ GRP.err('Seul le chef du groupe peut lancer la partie : en attente de '+GRP.p.leader+'.'); return true; }
     const msg=GRP.canStart(); if(msg){ GRP.err(msg); return true; } GRP.send({t:'pstart',mode:GRP.mode()}); return true; },
-  canStart(){ const n=GRP.size(), m=GRP.mode(), mx={br:Math.max(1,m.squad),tact:5,dm:4,train:1}[m.type]||4; if(n>mx) return 'Ce mode accepte '+mx+' joueur'+(mx>1?'s':'')+' maximum : ton groupe en compte '+n+'. Change de mode ou fais quitter des membres.';
+  canStart(){ const n=GRP.size(), m=GRP.mode(), TS={'1v1':2,'2v2':4,'1v2':3}, mx=(m.type==='dm'&&TS[m.team])?TS[m.team]:({br:Math.max(1,m.squad),tact:5,dm:4,train:1}[m.type]||4); if(m.type==='dm'&&TS[m.team]&&n!==TS[m.team]) return 'Pour un '+m.team+', il faut exactement '+TS[m.team]+' joueurs dans le groupe : vous êtes '+n+'.'; if(n>mx) return 'Ce mode accepte '+mx+' joueur'+(mx>1?'s':'')+' maximum : ton groupe en compte '+n+'. Change de mode ou fais quitter des membres.';
     if(!(m.type==='dm'&&m.vis>=1)) return 'Ce mode n’est pas encore jouable en ligne : seul le Deathmatch en ligne permet de jouer à plusieurs pour le moment. Choisis Deathmatch → « En ligne ».'; return ''; },
   /* amis (Supabase via ACC) + notification temps réel */
   async friendAct(kind,pseudo){ try{ await ACC.loadFriends(); const f=ACC.fr.find(x=>x.pseudo.toLowerCase()===pseudo.toLowerCase()); if(kind==='add'){ const r=await ACC.addFriend(pseudo); GRP.note(r==='accepted'?'<b>'+GRP.esc(pseudo)+'</b> est maintenant ton ami !':'Demande envoyée à <b>'+GRP.esc(pseudo)+'</b>','ok'); }
@@ -3025,20 +3028,20 @@ const GRP={ws:null,authed:false,pseudo:'',p:null,friends:[],inv:[],results:[],fq
       else if(i<3) h+='<button class="ps lock" data-i="'+i+'" aria-label="Emplacement"><b>+</b></button>'; else h+='<div class="ps off" data-i="'+i+'"></div>'; }
     box.innerHTML=h; box.querySelectorAll('.free,.lock').forEach(b=>b.onclick=()=>{ if(b.classList.contains('lock')&&!(ACC.s&&GRP.ready())){ if(!GRP.open()) return; return GRP.err(GRP.noSrv?'Le serveur de groupes n’est pas encore à jour.':'Connexion au serveur de groupes en cours…'); } if(b.classList.contains('lock')) return GRP.slotClick(99); GRP.slotClick(+b.dataset.i); });
     box.querySelectorAll('.mem').forEach(b=>b.onclick=()=>GRP.memberClick(mates[+b.dataset.i].pseudo)); },
-  drawBar(){ const b=document.getElementById('pbar'); if(!b) return; const show=typeof state!=='undefined'&&state==='menu'&&typeof scr!=='undefined'&&scr==='home'; b.style.display=show?'flex':'none'; if(!show) return; const p=GRP.p;
+  drawBar(){ const b=document.getElementById('pbar'); if(!b) return; const show=typeof state!=='undefined'&&state==='menu'&&typeof scr!=='undefined'&&(scr==='home'||(scr==='play'&&cfg.type==='dm')); b.style.display=show?'flex':'none'; if(!show) return; const p=GRP.p;
     if(!ACC.s){ b.innerHTML='<button class="pbtn" id="pb-lg">👤 Connecte-toi pour jouer avec des amis</button>'; document.getElementById('pb-lg').onclick=()=>ACC.open(); return; }
     if(!GRP.authed||!p){ b.innerHTML='<span class="pst">'+(GRP.noSrv?'⚠ Serveur de groupes pas encore à jour : groupes indisponibles pour l’instant':'⏳ Connexion au groupe…')+'</span>'; return; }
-    b.innerHTML='<span class="pcode" title="Code du groupe">GROUPE <b id="pb-code">'+p.code+'</b></span><button class="pbtn" id="pb-cp">📋 Copier</button><button class="pbtn" id="pb-fr">👥 Amis</button><button class="pbtn" id="pb-jn">Rejoindre un code</button>'+(p.members.length>1?'<button class="pbtn d" id="pb-lv">Quitter ('+p.members.length+'/'+p.max+')</button>':'');
+    b.innerHTML='<span class="pcode" title="Code du groupe">GROUPE <b id="pb-code">'+p.code+'</b></span><button class="pbtn" id="pb-cp">📋 Copier</button><button class="pbtn" id="pb-fr">👥 Amis</button><button class="pbtn" id="pb-jn">Rejoindre un code</button>'+(p.mode&&p.mode.team?'<button class="pbtn" id="pb-tm">⚔ Équipes '+p.mode.team+'</button>':'')+(p.members.length>1?'<button class="pbtn d" id="pb-lv">Quitter ('+p.members.length+'/'+p.max+')</button>':'');
     document.getElementById('pb-cp').onclick=e=>{ try{ navigator.clipboard.writeText(p.code); }catch(x){} e.target.textContent='✓ Copié'; setTimeout(()=>{ if(e.target) e.target.textContent='📋 Copier'; },1400); };
-    document.getElementById('pb-fr').onclick=()=>GRP.openModal('friends'); document.getElementById('pb-jn').onclick=()=>GRP.openModal('code'); const lv=document.getElementById('pb-lv'); if(lv) lv.onclick=()=>GRP.send({t:'leave_party'}); },
+    document.getElementById('pb-fr').onclick=()=>GRP.openModal('friends'); document.getElementById('pb-jn').onclick=()=>GRP.openModal('code'); const tb=document.getElementById('pb-tm'); if(tb) tb.onclick=()=>GRP.openModal('teams'); const lv=document.getElementById('pb-lv'); if(lv) lv.onclick=()=>GRP.send({t:'leave_party'}); },
   openModal(tab){ if(!GRP.open()) return; GRP.mOpen=true; GRP.tab=tab||GRP.tab||'friends'; GRP.send({t:'friends_refresh'}); try{ ACC.loadFriends(); }catch(e){} document.getElementById('pmod').style.display='flex'; GRP.drawModal(); },
   closeModal(){ GRP.mOpen=false; document.getElementById('pmod').style.display='none'; },
   drawModal(){ if(!GRP.mOpen) return; const m=document.getElementById('pmod'), p=GRP.p, E=GRP.esc, T=GRP.tab, lead=GRP.isLeader();
     const keep={ fq:(document.getElementById('pm-q')||{}).value, code:(document.getElementById('pm-c')||{}).value }; if(keep.fq!=null) GRP.fq=keep.fq;
     const fr=GRP.friends.filter(f=>f.rel==='accepted').sort((a,b)=>(a.st==='off')-(b.st==='off')||a.pseudo.localeCompare(b.pseudo)), inc=GRP.friends.filter(f=>f.rel==='incoming'), out=GRP.friends.filter(f=>f.rel==='outgoing');
     const stTxt=f=>f.st==='off'?'Hors ligne':f.st==='game'?'En partie':f.st==='party'?'Dans un salon ('+f.size+'/'+f.max+')':'En ligne · menu';
-    let h='<div class="pw"><div class="ph"><h3>'+(T==='code'?'Rejoindre un groupe':T==='invite'?'Inviter un ami':'Amis')+'</h3><button class="x" id="pm-x">✕</button></div>';
-    h+='<div class="ptabs">'+[['invite','INVITER'],['friends','AMIS'],['code','CODE DU GROUPE']].map(t=>'<span class="pt2'+(T===t[0]?' on':'')+'" data-t="'+t[0]+'">'+t[1]+(t[0]==='friends'&&inc.length?' <i class="bdg">'+inc.length+'</i>':'')+'</span>').join('')+'</div><div class="pbody">';
+    let h='<div class="pw"><div class="ph"><h3>'+(T==='code'?'Rejoindre un groupe':T==='invite'?'Inviter un ami':T==='teams'?'Équipes · duel '+(p&&p.mode.team||''):'Amis')+'</h3><button class="x" id="pm-x">✕</button></div>';
+    h+='<div class="ptabs">'+[['invite','INVITER'],['friends','AMIS']].concat(p&&p.mode&&p.mode.team?[['teams','ÉQUIPES']]:[],[['code','CODE DU GROUPE']]).map(t=>'<span class="pt2'+(T===t[0]?' on':'')+'" data-t="'+t[0]+'">'+t[1]+(t[0]==='friends'&&inc.length?' <i class="bdg">'+inc.length+'</i>':'')+'</span>').join('')+'</div><div class="pbody">';
     if(T==='invite'||T==='friends'){
       if(T==='invite'&&p) h+='<div class="psub">Groupe '+p.members.length+'/'+p.max+(lead?'':' · seul le chef peut inviter')+'</div>';
       h+='<div class="plist">'+(fr.length?fr.map(f=>{ const inP=p&&p.members.some(x=>x.pseudo.toLowerCase()===f.pseudo.toLowerCase()), invd=p&&(p.invited||[]).some(x=>x.toLowerCase()===f.pseudo.toLowerCase());
@@ -3050,6 +3053,10 @@ const GRP={ws:null,authed:false,pseudo:'',p:null,friends:[],inv:[],results:[],fq
       if(out.length) h+='<h4>DEMANDES ENVOYÉES</h4><div class="plist">'+out.map(f=>'<div class="pr"><div class="pn2"><b>'+E(f.pseudo)+'</b><small>en attente</small></div><div class="pa"><button class="b2" data-fx="'+E(f.pseudo)+'">Annuler</button></div></div>').join('')+'</div>';
       h+='<h4>AJOUTER / RECHERCHER UN JOUEUR</h4><div class="prow"><input id="pm-q" maxlength="14" placeholder="Pseudo du joueur" value="'+E(GRP.fq||'')+'"><button class="b2" id="pm-s">Rechercher</button><button class="b1" id="pm-a">Ajouter</button></div><small class="hint">La recherche trouve les joueurs connectés en ce moment ; « Ajouter » fonctionne aussi pour un joueur hors ligne (pseudo exact).</small>';
       if(GRP.results.length) h+='<div class="plist">'+GRP.results.map(r=>'<div class="pr"><span class="dot on"></span><div class="pn2"><b>'+E(r.pseudo)+'</b><small>en ligne</small></div><div class="pa">'+(r.rel==='accepted'?'<span class="tg">Ami</span>':r.rel==='outgoing'?'<span class="tg">Demande envoyée</span>':r.rel==='incoming'?'<button class="b1" data-fa="'+E(r.pseudo)+'">ACCEPTER</button>':'<button class="b1" data-fad="'+E(r.pseudo)+'">AJOUTER</button>')+'</div></div>').join('')+'</div>'; }
+    else if(T==='teams'&&p){ const f={'1v1':[1,1],'2v2':[2,2],'1v2':[1,2]}[p.mode.team]||[1,1]; const col=t=>t===0?'#f04848':'#4888f6';
+      h+='<div class="psub">'+(lead?'Compose les équipes : clique sur une flèche pour changer un joueur d’équipe.':'Seul le chef compose les équipes.')+' Il faut '+f[0]+' joueur(s) contre '+f[1]+'.</div>';
+      for(let t=0;t<2;t++){ const L=p.members.filter(x=>x.tm===t); h+='<h4 style="color:'+col(t)+'">ÉQUIPE '+(t+1)+' ('+L.length+'/'+f[t]+')</h4><div class="plist">'+(L.length?L.map(x=>'<div class="pr"><span class="dot on" style="background:'+col(t)+'"></span><div class="pn2"><b>'+(p.leader===x.pseudo?'👑 ':'')+E(x.pseudo)+(x.pseudo===GRP.pseudo?' (toi)':'')+'</b></div><div class="pa">'+(lead?'<button class="b2" data-tm="'+E(x.pseudo)+':'+(1-t)+'">'+(t===0?'→ Équipe 2':'← Équipe 1')+'</button>':'')+'</div></div>').join(''):'<div class="pe">Personne</div>')+'</div>'; }
+      h+='<small class="hint">'+(p.members.length===f[0]+f[1]?'Le groupe est complet : le chef peut lancer.':'Il manque des joueurs : invite des amis pour atteindre '+(f[0]+f[1])+' joueurs.')+'</small>'; }
     else { h+='<div class="psub">Code de ton groupe</div><div class="bigcode"><b>'+(p?p.code:'—')+'</b><button class="b2" id="pm-cp">📋 Copier</button></div><small class="hint">Partage ce code : un ami peut le saisir ici pour te rejoindre (le groupe doit exister et avoir de la place).</small>';
       h+='<h4>REJOINDRE LE GROUPE D’UN AMI</h4><div class="prow"><input id="pm-c" maxlength="5" placeholder="CODE" style="text-transform:uppercase;letter-spacing:6px;text-align:center" value="'+E(keep.code||'')+'"><button class="b1" id="pm-j">REJOINDRE</button></div>';
       if(p&&p.members.length>1) h+='<h4>MEMBRES</h4><div class="plist">'+p.members.map(x=>'<div class="pr"><span class="dot on"></span><div class="pn2"><b>'+(p.leader===x.pseudo?'👑 ':'')+E(x.pseudo)+'</b><small>'+(x.pseudo===GRP.pseudo?'toi':x.st==='game'?'en partie':'dans le menu')+'</small></div><div class="pa">'+(lead&&x.pseudo!==GRP.pseudo?'<button class="b2" data-ld="'+E(x.pseudo)+'">👑 Chef</button><button class="b2" data-kk="'+E(x.pseudo)+'">Expulser</button>':'')+'</div></div>').join('')+'</div>'; }
@@ -3058,7 +3065,7 @@ const GRP={ws:null,authed:false,pseudo:'',p:null,friends:[],inv:[],results:[],fq
     q('[data-iv]').forEach(b=>b.onclick=()=>{ GRP.lastMsg=''; GRP.invite(b.dataset.iv); }); q('[data-cn]').forEach(b=>b.onclick=()=>GRP.send({t:'invite_cancel',to:b.dataset.cn})); q('[data-jc]').forEach(b=>b.onclick=()=>GRP.send({t:'join_code',code:b.dataset.jc}));
     q('[data-rm]').forEach(b=>b.onclick=()=>{ if(b.dataset.armed){ GRP.friendAct('remove',b.dataset.rm); } else { b.dataset.armed=1; b.textContent='Confirmer ?'; b.classList.add('arm'); setTimeout(()=>{ if(b.isConnected){ b.dataset.armed=''; b.textContent='🗑'; b.classList.remove('arm'); } },2500); } });
     q('[data-fa]').forEach(b=>b.onclick=()=>GRP.friendAct('accept',b.dataset.fa)); q('[data-fx]').forEach(b=>b.onclick=()=>GRP.friendAct('remove',b.dataset.fx)); q('[data-fad]').forEach(b=>b.onclick=()=>GRP.friendAct('add',b.dataset.fad));
-    q('[data-ld]').forEach(b=>b.onclick=()=>GRP.send({t:'leader',pseudo:b.dataset.ld})); q('[data-kk]').forEach(b=>b.onclick=()=>GRP.send({t:'kick',pseudo:b.dataset.kk}));
+    q('[data-tm]').forEach(b=>b.onclick=()=>{ const [n,t]=b.dataset.tm.split(':'); GRP.send({t:'pteam',pseudo:n,team:+t}); }); q('[data-ld]').forEach(b=>b.onclick=()=>GRP.send({t:'leader',pseudo:b.dataset.ld})); q('[data-kk]').forEach(b=>b.onclick=()=>GRP.send({t:'kick',pseudo:b.dataset.kk}));
     const qi=document.getElementById('pm-q'); if(qi){ qi.oninput=()=>{ GRP.fq=qi.value; clearTimeout(GRP.qt); GRP.qt=setTimeout(()=>GRP.send({t:'search',q:qi.value}),300); }; qi.onkeydown=e=>{ if(e.key==='Enter'){ const v=qi.value.trim(); if(v) GRP.friendAct('add',v); } }; document.getElementById('pm-s').onclick=()=>GRP.send({t:'search',q:qi.value}); document.getElementById('pm-a').onclick=()=>{ const v=qi.value.trim(); if(v){ GRP.friendAct('add',v); qi.value=''; GRP.fq=''; } }; }
     const ci=document.getElementById('pm-c'); if(ci){ const jn=()=>{ const v=ci.value.trim(); if(v) GRP.send({t:'join_code',code:v}); }; document.getElementById('pm-j').onclick=jn; ci.onkeydown=e=>{ if(e.key==='Enter') jn(); }; }
     const cp=document.getElementById('pm-cp'); if(cp) cp.onclick=()=>{ try{ navigator.clipboard.writeText(p.code); cp.textContent='✓ Copié'; }catch(e){} }; },
@@ -3252,6 +3259,7 @@ function ddDefs(){
   if(t==='tact'||t==='elim') L.push({k:'fmt',label:'FORMAT',val:cfg.fmt+'v'+cfg.fmt,opts:['1v1','2v2','3v3','5v5'],cur:[1,2,3,5].indexOf(cfg.fmt)});
   if(t==='dm'||t==='br'){ const o=npOpts(); if(!o.includes(cfg.np)) cfg.np=t==='br'?o[1]:o[o.length-1]; L.push({k:'np',label:'JOUEURS',val:String(cfg.np),opts:o.map(String),cur:o.indexOf(cfg.np)}); }
   if(t==='tact'||t==='elim') L.push({k:'npx',label:'JOUEURS',val:String(cfg.fmt*2),opts:[String(cfg.fmt*2)],cur:0,fixed:1});
+  if(t==='dm'&&(cfg.vis===1||cfg.vis===2)){ const TO=['','1v1','2v2','1v2']; L.push({k:'tfmt',label:'ÉQUIPES',val:cfg.tfmt?cfg.tfmt:'Chacun pour soi',opts:['Chacun pour soi','1v1','2v2','1v2'],cur:Math.max(0,TO.indexOf(cfg.tfmt||''))}); }
   if(t!=='train') L.push({k:'vis',label:'PARTIE',val:['Solo (bots)','Public (en ligne)','Privé (en ligne)','Entraînement'][cfg.vis|0],opts:['Solo (bots)','Public (en ligne)','Privé (en ligne)','Entraînement'],cur:cfg.vis|0});
   if(t==='ranked') L.push({k:'rk',label:'RANG',val:TIERS[myTier()]+' · '+S.rp+' RP',opts:[TIERS[myTier()]],cur:0,fixed:1});
   else if(t!=='train') L.push({k:'dl',label:'BOTS',val:DLEVELS[cfg.dl|0][0],opts:DLEVELS.map(x=>x[0]),cur:cfg.dl|0});
@@ -3287,6 +3295,7 @@ function panelPlay(){ const M=MODES[modeIndex(cfg.type,cfg.fmt)], D=DLEVELS[cfg.
   let t='';
   if(cfg.type==='tact'||cfg.type==='ranked') t='Équipe <b>attaquante</b> contre <b>défenseurs</b>. Les attaquants posent le Spike sur le site A ou B (maintiens F), les défenseurs l\'empêchent ou le désamorcent. Économie : achète tes armes à chaque manche. Changement de côté à la mi-temps.';
   else if(cfg.type==='elim') t='Manches classiques : la dernière équipe en vie remporte la manche. Premier à 2 manches.';
+  else if(cfg.type==='dm'&&cfg.tfmt) t='Duel d’équipes '+cfg.tfmt+' contre les membres de ton groupe (tirs alliés désactivés, réapparition après chaque mort). Le chef compose les équipes (bouton ⚔ Équipes) puis lance : première équipe à '+({'1v1':10,'2v2':20,'1v2':15}[cfg.tfmt])+' éliminations ou meilleur score après 5 minutes.';
   else if(cfg.type==='dm') t='Tout le monde contre tout le monde. Tu réapparais après chaque mort. Premier à '+Math.max(10,Math.round(cfg.np*2.5))+' éliminations ou meilleur score après 5 minutes.';
   else if(cfg.type==='train') t='Cibles statiques, précision et éliminations affichées. G / B : changer d\'arme · U : remettre les stats à zéro · [ ] : sensibilité · Échap : quitter.';
   else t='Largue-toi sur l\'île, fouille les coffres, survis à la tempête. Dernier en vie gagne.';
@@ -3432,6 +3441,7 @@ function cddSet(k,i){
   else if(k==='np') cfg.np=npOpts()[i];
   else if(k==='vis'){ cfg.vis=i; if(i===3){ setType('train'); scr='train'; } }
   else if(k==='dl') cfg.dl=i;
+  else if(k==='tfmt'){ cfg.tfmt=['','1v1','2v2','1v2'][i]; if(cfg.tfmt&&cfg.vis<2) cfg.vis=2; }
   else if(k==='map') cfg.map=i-1;
   cfg.mode=modeIndex(cfg.type,cfg.fmt); }
 bodyEl.parentNode.addEventListener('click',ev=>{
@@ -3448,10 +3458,11 @@ function pickMap(){ if(cfg.map>=0) return cfg.map; let m; do{ m=Math.random()*MA
 function launchGame(){
   const online=(cfg.vis===1||cfg.vis===2)&&cfg.type!=='train';
   if(online){ if(typeof Net==='undefined'||!Net.join){ netMsg='Module multijoueur indisponible.'; renderLobby(); return; }
+    if(cfg.type==='dm'&&cfg.tfmt&&!(GRP.goTicket)){ netMsg='Les duels d’équipes ('+cfg.tfmt+') se jouent avec ton groupe : invite des amis (+) puis lance depuis le groupe.'; try{ GRP.err(netMsg); }catch(e){} renderLobby(); return; }
     const M=MODES[modeIndex(cfg.type,cfg.fmt)]; let joined=false;
     LD.start({sub:M.name.split(' (')[0].toUpperCase(),steps:[
       {n:'Initialisation',w:1,f:()=>{ ensureAudio(); }},
-      {n:'Connexion au serveur',w:6,t:95000,f:sub=>{ sub(.1); const iv=setInterval(()=>{ if(typeof netMsg==='string'&&netMsg&&LD.lab&&!joined) LD.lab.textContent=netMsg.replace(/…$/,'')+'…'; },400); return Net.join(GRP.goCode||undefined).then(()=>{ GRP.goCode=''; joined=true; clearInterval(iv); netMsg=''; },e=>{ joined=true; clearInterval(iv); netMsg=''; throw new Error((e&&String(e).length<90?e:'Serveur injoignable')+' — réessaie dans un instant, ou joue en solo.'); }); }},
+      {n:'Connexion au serveur',w:6,t:95000,f:sub=>{ sub(.1); const iv=setInterval(()=>{ if(typeof netMsg==='string'&&netMsg&&LD.lab&&!joined) LD.lab.textContent=netMsg.replace(/…$/,'')+'…'; },400); return Net.join(GRP.goCode||undefined).then(()=>{ GRP.goCode=''; GRP.goTicket=''; joined=true; clearInterval(iv); netMsg=''; },e=>{ joined=true; clearInterval(iv); netMsg=''; throw new Error((e&&String(e).length<90?e:'Serveur injoignable')+' — réessaie dans un instant, ou joue en solo.'); }); }},
       {n:'Synchronisation',w:2,f:()=>{ try{ if(typeof render==='function') render(); }catch(e){} }},
       {n:'Finalisation',w:1,f:()=>{ startMusic(); save(); }}],
       abort:()=>{ try{ if(NET.ws) NET.ws.close(); }catch(e){} NET.on=false; showMenu(); }}); return; }
@@ -3634,6 +3645,7 @@ function finishMatch(){
     finalRank=pl.slice().sort((a,b)=>((a.place||99)-(b.place||99))||((b.kills||0)-(a.kills||0))).slice(0,6).map(x=>({n:x.name,k:x.kills||0,p:x.place||99,d:Math.round(x.dmgDone||0),me:x===me,hex:x.hex,team:x.team,ally:x.team===me.team})); winTeam=(alive[0]||{}).team; }
   const D=DIFFS[gd]; let win, base, gain;
   if(MODE.br){ win=brPlace===1; const pl=Math.max(1,brPlace); base=30+(Math.max(1,brTeamsN)-pl)*7*BRSZ+matchKills*28+(win?220:0); }
+  else if(MODE.dm&&NET.on&&NET.tfmt){ win=!!(NET.tm&&NET.tm.win===me.team); brPlace=win?1:2; base=(win?200:60)+me.kills*8+matchHeads*5; }
   else if(MODE.dm){ const L=ents.slice().sort((a,b)=>b.kills-a.kills); brPlace=L.indexOf(me)+1; win=brPlace===1; base=(win?220:70)+me.kills*8+matchHeads*5; }
   else if(MODE.train){ win=false; base=0; }
   else { win=score[me.team]>score[1-me.team]; base=(win?200:60)+matchKills*8+matchHeads*5+matchRoundsWon*25; if(MODE.size<5) base*=.7; }
@@ -3645,7 +3657,7 @@ function finishMatch(){
   histPush(win,gain);
   S.pity=(S.pity||0)+1; if(Math.random()<.0012+Math.min(.004,S.pity*.00004)) grantMythic();
   rewardInfo={gain,win,base,mult:D.mult,diff:D.name,rpd,place:brPlace};
-  banner=(MODE.br||MODE.dm)?(win?(MODE.br?'TOP 1 !':'1ER !'):'#'+brPlace):(win?'VICTOIRE !':'DÉFAITE'); bannerSub=(MODE.br||MODE.dm)?(MODE.dm?me.kills+' éliminations':''):score[0]+' - '+score[1]; snd(win?'win':'lose',.9); state='matchEnd'; save();
+  const TMO=MODE.dm&&NET.on&&NET.tfmt; banner=TMO?(NET.tm&&NET.tm.win<0?'ÉGALITÉ':(win?'VICTOIRE !':'DÉFAITE')):((MODE.br||MODE.dm)?(win?(MODE.br?'TOP 1 !':'1ER !'):'#'+brPlace):(win?'VICTOIRE !':'DÉFAITE')); bannerSub=TMO?(NET.tfmt+' · '+(NET.tk?NET.tk[me.team]+' - '+NET.tk[1-me.team]:'')+' · '+me.kills+' éliminations'):((MODE.br||MODE.dm)?(MODE.dm?me.kills+' éliminations':''):score[0]+' - '+score[1]); snd(win?'win':'lose',.9); state='matchEnd'; save();
 }
 
 /* ====================== BATTLE ROYALE ====================== */

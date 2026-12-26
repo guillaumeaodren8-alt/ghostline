@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 512 512">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#151c25"/><stop offset="1" stop-color="#07090d"/></linearGradient>
+<radialGradient id="gl" cx=".5" cy=".62" r=".6"><stop offset="0" stop-color="#ff4a1c" stop-opacity=".30"/><stop offset="1" stop-color="#ff4a1c" stop-opacity="0"/></radialGradient>
+<linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#b9c3cf"/></linearGradient>
+<pattern id="ln" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><rect width="14" height="14" fill="none"/><rect width="14" height="1.4" fill="#ffffff" opacity=".035"/></pattern></defs>
+<rect width="512" height="512" fill="url(#bg)"/><rect width="512" height="512" fill="url(#ln)"/><rect width="512" height="512" fill="url(#gl)"/>
+<path d="M65.9 258.9 H446.1" stroke="#ff4a1c" stroke-width="15.4"/>
+<path d="M65.9 239.7 v38.4 M446.1 239.7 v38.4" stroke="#ff4a1c" stroke-width="9.6"/>
+<path d="M244.48 121.60 L378.88 121.60 L366.59 183.04 L247.55 183.04 L233.73 194.56 L209.15 317.44 L218.37 328.96 L275.97 328.96 L284.42 286.72 L249.86 286.72 L259.84 236.80 L355.84 236.80 L336.64 332.80 L267.52 390.40 L190.72 390.40 L144.64 332.80 L175.36 179.20 Z " fill="url(#gg)" fill-rule="evenodd" stroke="#07090d" stroke-width="6.7" stroke-linejoin="miter"/>
+</svg>
